@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Pháp Sư Thành Luỹ — Medieval Rune Warden</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Cormorant+Garamond:wght@600;700&family=EB+Garamond:wght@400;600;700&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="./css/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D WebGL Battlefield -->
+  <div id="webgl-container" aria-hidden="true"></div>
+
+  <!-- Fullscreen Rune Drawing & Aiming Layer -->
+  <canvas id="rune-canvas"></canvas>
+
+  <!-- Gate Hit Vignette -->
+  <div id="damage-vignette" aria-hidden="true"></div>
+
+  <!-- HUD Layer -->
+  <div id="hud">
+    <!-- Top-Left: Gate HP & Mage Mana -->
+    <div class="hud-top-left">
+      <div class="stat-panel">
+        <div class="stat-header">
+          <span class="stat-label">🏰 CỔNG THÀNH</span>
+          <span id="gate-hp-text" class="stat-value">1000 / 1000</span>
+        </div>
+        <div class="bar-track bar-hp">
+          <div id="gate-hp-fill" class="bar-fill" style="width: 100%;"></div>
+          <div class="bar-sheen"></div>
+        </div>
+      </div>
+
+      <div class="stat-panel">
+        <div class="stat-header">
+          <span class="stat-label">✦ MANA PHÁP SƯ</span>
+          <span id="mana-text" class="stat-value mana-val">100 / 100</span>
+        </div>
+        <div class="bar-track bar-mana">
+          <div id="mana-fill" class="bar-fill" style="width: 100%;"></div>
+          <div class="bar-sheen"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top-Center: Wave, Remaining, Score/Combo & Boss HP -->
+    <div class="hud-top-center">
+      <div class="wave-cluster">
+        <div id="wave-badge" class="wave-badge">ĐỢT 1</div>
+        <div class="wave-metrics">
+          <div class="metric-item">
+            <span class="metric-k">Quái Còn</span>
+            <span id="remaining-count" class="metric-v">0</span>
+          </div>
+          <div class="metric-divider"></div>
+          <div class="metric-item">
+            <span class="metric-k">Điểm</span>
+            <span id="score-value" class="metric-v gold">0</span>
+          </div>
+          <div class="metric-divider"></div>
+          <div class="metric-item">
+            <span class="metric-k">Combo</span>
+            <span id="combo-value" class="metric-v combo">x1</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="boss-bar" class="boss-bar hidden">
+        <div class="boss-header">
+          <span class="boss-skull">☠</span>
+          <span id="boss-name" class="boss-name">ĐẠI ÁC QUỶ CÔNG THÀNH</span>
+          <span id="boss-hp-text" class="boss-hp-text">0 / 0</span>
+        </div>
+        <div class="bar-track bar-boss">
+          <div id="boss-hp-fill" class="bar-fill" style="width: 100%;"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top-Right: Medieval Tool Buttons -->
+    <div class="hud-top-right">
+      <button id="btn-hand" class="tool-btn" type="button" title="Bật/tắt nhận diện cử chỉ tay qua Webcam">
+        ✋ Vẽ Tay (Cam)
+      </button>
+      <button id="btn-guide" class="tool-btn" type="button" title="Xem Sổ Ấn Chú 8 phép">
+        📖 Sổ Ấn Chú
+      </button>
+      <button id="btn-quickcast" class="tool-btn" type="button" title="Bật/tắt chọn nhanh bằng phím 1-8">
+        ⚡ Phím 1–8
+      </button>
+      <button id="btn-mute" class="tool-btn" type="button" title="Bật/tắt âm thanh">
+        🔊 Âm
+      </button>
+      <button id="btn-fullscreen" class="tool-btn" type="button" title="Toàn màn hình">⛶</button>
+    </div>
+
+    <!-- Webcam Mini-Panel (Top-Right below buttons, hidden by default) -->
+    <div id="webcam-panel" class="webcam-panel hidden">
+      <video id="webcam-video" autoplay playsinline muted></video>
+      <canvas id="webcam-canvas" width="240" height="180"></canvas>
+      <div id="hand-status" class="hand-status">
+        Giơ ngón trỏ: Vẽ • Xòe tay: Nhận • Chụm/Nắm: Giữ bắn
+      </div>
+    </div>
+
+    <!-- Upper-Middle Cast Banner (Armed Aim / Hold Casting) -->
+    <div id="cast-banner" class="cast-banner hidden">
+      <div class="cast-banner-top">
+        <span id="cast-spell-name" class="cast-spell-name">THIÊN PHẠT QUANG PHÁO</span>
+        <span id="cast-tier" class="cast-tier tier-1">CẤP I</span>
+        <button id="btn-cancel-cast" class="btn-cancel-cast" type="button">✕ Hủy</button>
+      </div>
+      <div id="cast-chant" class="cast-chant">« Ánh sáng thánh điện, xé toạc màn đêm! »</div>
+      <div class="cast-progress-wrap">
+        <div class="cast-progress-track">
+          <div id="cast-progress-fill" class="cast-progress-fill" style="width: 0%;"></div>
+        </div>
+        <span id="cast-progress-pct" class="cast-progress-pct">0%</span>
+      </div>
+      <div id="cast-instruction" class="cast-instruction">
+        RÊ CHỌN VỊ TRÍ &amp; GIỮ CHUỘT TRÁI ĐỂ KHAI HOẢ! (Chuột phải / Esc: Hủy)
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+    <!-- Bottom Spell Card Bar (Populated dynamically from SPELL_CATALOG) -->
+    <div id="spell-bar" class="spell-bar" aria-label="Thanh Ấn Chú Ma Pháp"></div>
+
+    <!-- Mobile Look Thumbpad (shown on touch devices & small screens) -->
+    <div id="mobile-look-pad" class="mobile-look-pad" aria-label="Xoay góc nhìn">
+      <div id="mobile-look-knob" class="mobile-look-knob">👁</div>
+      <span class="mobile-look-label">XOAY NHÌN</span>
+    </div>
+
+    <!-- Corner Control Hint -->
+    <div id="hint-bar" class="hint-bar">
+      Kéo Chuột Phải / WASD / 2 ngón / 👁: Xoay nhìn • Chuột Trái / 1 ngón: Vẽ Ấn → Chọn Vị Trí → Giữ Bắn
+    </div>
+  </div>
+
+  <!-- Title / Start Overlay -->
+  <div id="start-overlay" class="overlay-screen">
+    <div class="title-card">
+      <div class="title-crest">⚔ ✦ ⚔</div>
+      <h1 class="game-title">PHÁP SƯ THÀNH LUỸ</h1>
+      <p class="game-subtitle">MEDIEVAL RUNE WARDEN</p>
+      <p class="game-tagline">
+        Đứng trên tường thành hoàng hôn, khắc ấn chú cổ ngữ giữa không trung và giáng xuống chiến trường những tuyệt kỹ ma pháp chấn động trời đất.
+      </p>
+
+      <div class="steps-grid">
+        <div class="step-box">
+          <div class="step-icon">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <path d="M14 48 L32 14 L50 48 Z" fill="none" stroke="#ffd27d" stroke-width="3" stroke-linejoin="round" />
+              <circle cx="14" cy="48" r="4" fill="#67e8f9" />
+            </svg>
+          </div>
+          <div class="step-title">1. Vẽ Kí Hiệu (Ngón Tay / Chuột)</div>
+          <div class="step-desc">Vẽ 1 ngón giữa màn hình, giữ chuột trái, hoặc giơ ngón trỏ qua Webcam.</div>
+        </div>
+
+        <div class="step-box">
+          <div class="step-icon">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <circle cx="32" cy="32" r="20" fill="none" stroke="#67e8f9" stroke-width="2.5" stroke-dasharray="6 4" />
+              <circle cx="32" cy="32" r="5" fill="#ffd27d" />
+              <path d="M32 6 V18 M32 46 V58 M6 32 H18 M46 32 H58" stroke="#67e8f9" stroke-width="2.5" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div class="step-title">2. Rê Chọn Vị Trí Quái</div>
+          <div class="step-desc">Di chuyển tâm ngắm lên đội hình quái vật hoặc mặt đất phía trước cổng thành.</div>
+        </div>
+
+        <div class="step-box">
+          <div class="step-icon">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <path d="M32 8 L39 24 L56 26 L43 38 L47 55 L32 46 L17 55 L21 38 L8 26 L25 24 Z" fill="rgba(255,140,66,0.28)" stroke="#ff9f43" stroke-width="2.5" stroke-linejoin="round" />
+            </svg>
+          </div>
+          <div class="step-title">3. Chạm Giữ Bắn Phép • 2 Ngón Xoay</div>
+          <div class="step-desc">Giữ để tụ lực (Cấp I → II → MAX!) hoặc xả tia liên tục. Kéo 2 ngón hoặc nút 👁 để xoay nhìn.</div>
+        </div>
+      </div>
+
+      <button id="btn-start" class="btn-primary-gold" type="button">
+        BẮT ĐẦU THỦ THÀNH
+      </button>
+    </div>
+  </div>
+
+  <!-- Grimoire Guide Modal -->
+  <div id="guide-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+    <div class="grimoire-card">
+      <div class="grimoire-header">
+        <div>
+          <h2 id="guide-title" class="grimoire-title">📖 SỔ ẤN CHÚ HOÀNG GIA</h2>
+          <p class="grimoire-sub">8 Tuyệt Kỹ Cổ Ngữ — Bấm "Chiếu mẫu" để hiển thị nét vẽ phát sáng trên chiến trường</p>
+        </div>
+        <button id="btn-close-guide" class="btn-close-modal" type="button" aria-label="Đóng sổ ấn chú">✕</button>
+      </div>
+      <div id="guide-grid" class="guide-grid"></div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="gameover-overlay" class="overlay-screen hidden">
+    <div class="gameover-card">
+      <div class="go-emblem">☠</div>
+      <h2 class="go-title">THÀNH LUỸ THẤT THỦ</h2>
+      <p class="go-subtitle">Cánh cổng cổ xưa đã gục ngã trước làn sóng ma quân...</p>
+
+      <div class="go-stats">
+        <div class="go-stat-box">
+          <span class="go-stat-label">Đợt Đạt Được</span>
+          <span id="go-wave" class="go-stat-val">1</span>
+        </div>
+        <div class="go-stat-box">
+          <span class="go-stat-label">Điểm Trận Này</span>
+          <span id="go-score" class="go-stat-val gold">0</span>
+        </div>
+        <div class="go-stat-box">
+          <span class="go-stat-label">Điểm Cao Nhất</span>
+          <span id="go-highscore" class="go-stat-val gold">0</span>
+        </div>
+        <div class="go-stat-box">
+          <span class="go-stat-label">Tổng Quái Hạ Gục</span>
+          <span id="go-kills" class="go-stat-val">0</span>
+        </div>
+      </div>
+
+      <button id="btn-restart" class="btn-primary-gold" type="button">
+        CHƠI LẠI
+      </button>
+    </div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
