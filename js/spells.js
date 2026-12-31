@@ -210,6 +210,40 @@ export const SPELL_CATALOG = [
     svgPath: 'M 12 50 L 18 14 L 32 36 L 46 14 L 52 50',
     svgStart: { x: 12, y: 50 },
   },
+  {
+    id: 'summon_dragon',
+    name: 'Triệu Hồi Cự Long',
+    animeRef: 'Bahamut / Dragon Summon',
+    runeChar: 'S',
+    runeName: 'Chữ S',
+    mode: 'charge',
+    color: '#ffaa22',
+    colorHex: 0xffaa22,
+    manaCost: 50,
+    cooldown: 11.0,
+    maxChargeSec: 1.5,
+    chant: 'Hỡi Bá Vương Bầu Trời — GIÁNG LÂM!',
+    shortDesc: 'Triệu hồi Cự Long 3D bay lượn 14s tự động phun cầu lửa thiêu rụi quái.',
+    svgPath: 'M 48 14 C 18 10, 14 28, 32 32 C 50 36, 46 54, 16 50',
+    svgStart: { x: 48, y: 14 },
+  },
+  {
+    id: 'summon_skeletons',
+    name: 'Triệu Hồi Quân Đoàn Xương',
+    animeRef: 'Solo Leveling — ARISE!',
+    runeChar: 'W',
+    runeName: 'Chữ W',
+    mode: 'charge',
+    color: '#38f8ff',
+    colorHex: 0x38f8ff,
+    manaCost: 42,
+    cooldown: 9.0,
+    maxChargeSec: 1.4,
+    chant: 'Đứng Dậy Hỡi Chiến Binh Bất Tử — ARISE!',
+    shortDesc: 'Triệu hồi 5–7 Chiến Binh Xương đồng minh lao ra chém & chặn đứng ma quân.',
+    svgPath: 'M 10 16 L 22 50 L 32 26 L 42 50 L 54 16',
+    svgStart: { x: 10, y: 16 },
+  },
 ];
 
 export const SPELL_MAP = Object.fromEntries(SPELL_CATALOG.map((s) => [s.id, s]));
@@ -225,6 +259,8 @@ const SPELL_RADIUS_HINT = {
   singularity: 18.0,
   ea: 7.0,
   meteor: 14.5,
+  summon_dragon: 12.0,
+  summon_skeletons: 10.0,
   gate: 9.0,
   explosion: 24.0,
 };
@@ -1302,6 +1338,10 @@ export function createSpellSystem({ scene, world, player, monsters, audio, onSpe
         return castEnumaElish(pt, tier, powerRatio);
       case 'meteor':
         return castMeteor(pt, tier, powerRatio);
+      case 'summon_dragon':
+        return castSummonDragon(pt, tier, powerRatio);
+      case 'summon_skeletons':
+        return castSummonSkeletons(pt, tier, powerRatio);
       default:
         return { hits: 0, kills: 0, scoreGained: 0 };
     }
@@ -2099,6 +2139,160 @@ export function createSpellSystem({ scene, world, player, monsters, audio, onSpe
           const fade = clamp(1 - (life - fallTime) / (totalLife - fallTime), 0, 1);
           impactRing.scale.setScalar(1 + (1 - fade) * 0.6);
           impactRing.material.opacity = fade * 0.85;
+        }
+        return true;
+      },
+      dispose() { disposeGroup(group); },
+    });
+    return { hits: 0, kills: 0, scoreGained: 0 };
+  }
+
+  function castSummonDragon(pt, tier, powerRatio) {
+    const group = new THREE.Group();
+    scene?.add(group);
+
+    const dragon = new THREE.Group();
+    const bodyMat = new THREE.MeshStandardMaterial({ color: 0x3b0d0c, emissive: 0xff5500, emissiveIntensity: 0.7, roughness: 0.4 });
+    const wingMat = new THREE.MeshBasicMaterial({ color: 0xff7722, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
+
+    const body = new THREE.Mesh(new THREE.ConeGeometry(1.4, 7.5, 8), bodyMat);
+    body.rotation.x = Math.PI / 2;
+    const head = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.1, 2.2), bodyMat);
+    head.position.set(0, 0.3, 4.2);
+
+    const wingGeo = new THREE.PlaneGeometry(6.8, 3.2);
+    const wingL = new THREE.Mesh(wingGeo, wingMat);
+    wingL.position.set(-3.4, 0.4, 0.5);
+    wingL.rotation.x = -Math.PI / 2;
+    const wingR = new THREE.Mesh(wingGeo, wingMat);
+    wingR.position.set(3.4, 0.4, 0.5);
+    wingR.rotation.x = -Math.PI / 2;
+
+    dragon.add(body, head, wingL, wingR);
+    dragon.position.set(pt.x, 16, pt.z - 6);
+    group.add(dragon);
+
+    const fireballs = [];
+    const fbGeo = new THREE.SphereGeometry(0.9, 10, 8);
+    const fbMat = new THREE.MeshBasicMaterial({ color: 0xffaa22, blending: THREE.AdditiveBlending });
+
+    let life = 0;
+    let breathTimer = 0.25;
+    const totalLife = 14.0;
+    activeEffects.push({
+      skyWeight: 0.35,
+      update(dt, elapsed) {
+        life += dt;
+        breathTimer -= dt;
+        if (life >= totalLife) return false;
+
+        // Wing flap & patrol figure-8 over target zone
+        const flap = Math.sin(elapsed * 9) * 0.45;
+        wingL.rotation.z = flap;
+        wingR.rotation.z = -flap;
+
+        const alive = monsters?.getAliveMonsters?.() || [];
+        const focus = alive[0]?.position || pt;
+        const tx = focus.x + Math.cos(life * 0.9) * 14;
+        const tz = clamp(focus.z + Math.sin(life * 0.9) * 10, -140, -12);
+        dragon.position.x += (tx - dragon.position.x) * clamp(dt * 2.2, 0, 1);
+        dragon.position.z += (tz - dragon.position.z) * clamp(dt * 2.2, 0, 1);
+        dragon.position.y = 15 + Math.sin(elapsed * 3) * 1.4;
+        dragon.lookAt(focus.x, 1, focus.z);
+
+        if (breathTimer <= 0 && alive.length > 0) {
+          breathTimer = 0.72 - tier * 0.08;
+          const m = new THREE.Mesh(fbGeo, fbMat);
+          m.position.copy(dragon.position);
+          group.add(m);
+          fireballs.push({ mesh: m, target: focus.clone(), speed: 46 });
+          audio?.playSpellCast?.('fire', 0.7);
+        }
+
+        for (let i = fireballs.length - 1; i >= 0; i--) {
+          const fb = fireballs[i];
+          const d = fb.target.clone().sub(fb.mesh.position);
+          const dist = d.length();
+          if (dist < 1.6) {
+            const res = dealRadiusDamage(fb.target, 7.5 + tier, 52 * powerRatio, { spellId: 'summon_dragon', burn: 2.5, knockback: 5 });
+            clearProjRadius(fb.target, 7);
+            if (res.hits > 0) onSpellFeedback?.({ type: 'tick', spellId: 'summon_dragon', ...res });
+            group.remove(fb.mesh);
+            fireballs.splice(i, 1);
+          } else {
+            fb.mesh.position.addScaledVector(d.normalize(), fb.speed * dt);
+          }
+        }
+        return true;
+      },
+      dispose() { disposeGroup(group); },
+    });
+    return { hits: 0, kills: 0, scoreGained: 0 };
+  }
+
+  function castSummonSkeletons(pt, tier, powerRatio) {
+    const group = new THREE.Group();
+    scene?.add(group);
+
+    const count = 4 + tier;
+    const allies = [];
+    const boneMat = new THREE.MeshStandardMaterial({ color: 0xd8f8ff, emissive: 0x18aaff, emissiveIntensity: 0.65, roughness: 0.5 });
+    const swordMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9 });
+
+    for (let i = 0; i < count; i++) {
+      const sk = new THREE.Group();
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.0, 0.35), boneMat);
+      torso.position.y = 1.1;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, 0.45), boneMat);
+      head.position.y = 1.9;
+      const sword = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.1, 0.16), swordMat);
+      sword.position.set(0.48, 1.25, 0.35);
+      sword.rotation.x = 0.6;
+      sk.add(torso, head, sword);
+
+      const ang = (i / count) * Math.PI * 2;
+      sk.position.set(pt.x + Math.cos(ang) * 3.5, 0, pt.z + Math.sin(ang) * 3.5);
+      group.add(sk);
+      allies.push({ mesh: sk, sword, atkCd: Math.random() * 0.4 });
+    }
+
+    const seal = makeCirclePlane(6.5, 0x38f8ff, 0.85);
+    seal.position.set(pt.x, 0.12, pt.z);
+    group.add(seal);
+
+    let life = 0;
+    const totalLife = 13.0;
+    activeEffects.push({
+      skyWeight: 0,
+      update(dt, elapsed) {
+        life += dt;
+        if (life >= totalLife) return false;
+        seal.material.opacity = clamp(1 - life / 1.8, 0, 1) * 0.85;
+
+        const alive = monsters?.getAliveMonsters?.() || [];
+        for (const a of allies) {
+          a.atkCd = Math.max(0, a.atkCd - dt);
+          let nearest = null;
+          let bestD = Infinity;
+          for (const m of alive) {
+            if (m.flying) continue;
+            const d = a.mesh.position.distanceTo(m.position);
+            if (d < bestD) { bestD = d; nearest = m; }
+          }
+          if (nearest) {
+            const dir = nearest.position.clone().sub(a.mesh.position);
+            dir.y = 0;
+            if (bestD > 2.1) {
+              a.mesh.position.addScaledVector(dir.normalize(), 9.5 * dt);
+              a.mesh.position.y = Math.abs(Math.sin(elapsed * 12)) * 0.18;
+            } else if (a.atkCd <= 0) {
+              a.atkCd = 0.65;
+              const r = monsters?.damageMonster?.(nearest, 26 * powerRatio, { spellId: 'summon_skeletons', knockback: 2.5 });
+              if (r?.killed) onSpellFeedback?.({ type: 'tick', spellId: 'summon_skeletons', hits: 1, kills: 1, scoreGained: r.scoreGained || 100 });
+            }
+            a.mesh.lookAt(nearest.position.x, a.mesh.position.y, nearest.position.z);
+            a.sword.rotation.x = 0.6 + Math.sin(elapsed * 14) * 0.55;
+          }
         }
         return true;
       },
