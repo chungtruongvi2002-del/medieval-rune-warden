@@ -12,6 +12,10 @@ const SPELL_COLORS = {
   void: '#b84cff',
   gate: '#ffd24d',
   explosion: '#ff9022',
+  doom: '#ff1f5a',
+  singularity: '#9b5cff',
+  ea: '#ff3b30',
+  meteor: '#ff7733',
 };
 
 const RESAMPLE_N = 64;
@@ -339,6 +343,29 @@ function createCanonicalTemplates() {
       [0.86, 0.39],
       [0.28, 0.86],
     ], true),
+    doom: buildPolyline([[0.5, 0.12], [0.86, 0.5], [0.5, 0.88], [0.14, 0.5]], true),
+    singularity: (() => {
+      const pts = [];
+      for (let i = 0; i <= 56; i++) {
+        const t = i / 56;
+        const a = t * Math.PI * 4.2;
+        const r = 0.04 + t * 0.36;
+        pts.push({ x: 0.5 + r * Math.cos(a), y: 0.5 + r * Math.sin(a) });
+      }
+      return pts;
+    })(),
+    ea: (() => {
+      const pts = [];
+      for (let i = 0; i <= 56; i++) {
+        const t = (i / 56) * Math.PI * 2;
+        pts.push({
+          x: 0.5 + 0.38 * Math.sin(t),
+          y: 0.5 + 0.24 * Math.sin(2 * t),
+        });
+      }
+      return pts;
+    })(),
+    meteor: buildPolyline([[0.16, 0.82], [0.24, 0.18], [0.5, 0.56], [0.76, 0.18], [0.84, 0.82]]),
   };
 
   const variantsRaw = {
@@ -390,6 +417,36 @@ function createCanonicalTemplates() {
       buildPolyline([[0.5, 0.12], [0.28, 0.86], [0.86, 0.39], [0.14, 0.39], [0.72, 0.86]], true),
       buildPolyline([[0.28, 0.86], [0.5, 0.12], [0.72, 0.86], [0.14, 0.39], [0.86, 0.39]], true),
       buildPolyline([[0.72, 0.86], [0.5, 0.12], [0.28, 0.86], [0.86, 0.39], [0.14, 0.39]], true),
+    ],
+    doom: [
+      buildPolyline([[0.5, 0.12], [0.86, 0.5], [0.5, 0.88], [0.14, 0.5]], true),
+      buildPolyline([[0.5, 0.12], [0.14, 0.5], [0.5, 0.88], [0.86, 0.5]], true),
+    ],
+    singularity: [
+      (() => {
+        const pts = [];
+        for (let i = 0; i <= 56; i++) {
+          const t = i / 56;
+          const a = t * Math.PI * 4.2;
+          const r = 0.04 + t * 0.36;
+          pts.push({ x: 0.5 + r * Math.cos(a), y: 0.5 + r * Math.sin(a) });
+        }
+        return pts;
+      })(),
+    ],
+    ea: [
+      (() => {
+        const pts = [];
+        for (let i = 0; i <= 56; i++) {
+          const t = (i / 56) * Math.PI * 2;
+          pts.push({ x: 0.5 + 0.38 * Math.sin(t), y: 0.5 + 0.24 * Math.sin(2 * t) });
+        }
+        return pts;
+      })(),
+    ],
+    meteor: [
+      buildPolyline([[0.16, 0.82], [0.24, 0.18], [0.5, 0.56], [0.76, 0.18], [0.84, 0.82]]),
+      buildPolyline([[0.84, 0.82], [0.76, 0.18], [0.5, 0.56], [0.24, 0.18], [0.16, 0.82]]),
     ],
   };
 
@@ -493,6 +550,31 @@ function evaluateGeometricFit(spellId, g) {
       if (sharpCorners.length < 4) return { allowed: false, bonus: 0 };
       const bonus = lenOverDiag >= 3.4 && sharpCorners.length >= 4 ? 0.16 : 0.06;
       return { allowed: true, bonus };
+    }
+    case 'doom': {
+      // Closed diamond ◇
+      if (endDist > 0.48 * diag) return { allowed: false, bonus: 0 };
+      if (sharpCorners.length < 3 || sharpCorners.length > 5) return { allowed: true, bonus: 0 };
+      return { allowed: true, bonus: 0.14 };
+    }
+    case 'singularity': {
+      // Spiral 🌀 (open, long path)
+      if (lenOverDiag < 2.2) return { allowed: false, bonus: 0 };
+      return { allowed: true, bonus: 0.14 };
+    }
+    case 'ea': {
+      // Infinity ∞ (wide closed figure-8)
+      if (endDist > 0.48 * diag) return { allowed: false, bonus: 0 };
+      if (aspectWH < 1.15) return { allowed: false, bonus: 0 };
+      return { allowed: true, bonus: 0.14 };
+    }
+    case 'meteor': {
+      // Letter M (open, ends low)
+      if (endDist < 0.25 * diag) return { allowed: false, bonus: 0 };
+      const endsLow = start.y > box.minY + 0.45 * h && end.y > box.minY + 0.45 * h;
+      if (!endsLow) return { allowed: false, bonus: 0 };
+      if (sharpCorners.length < 2) return { allowed: false, bonus: 0 };
+      return { allowed: true, bonus: 0.14 };
     }
     default:
       return { allowed: true, bonus: 0 };
