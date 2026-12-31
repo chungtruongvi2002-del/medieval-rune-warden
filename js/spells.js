@@ -142,6 +142,74 @@ export const SPELL_CATALOG = [
     svgPath: 'M 32 10 L 45 52 L 10 26 L 54 26 L 19 52 Z',
     svgStart: { x: 32, y: 10 },
   },
+  {
+    id: 'doom',
+    name: 'Án Tử Diệt Thế — DOOM',
+    animeRef: 'Malevolent Shrine / Black Flash',
+    runeChar: '◇',
+    runeName: 'Hình thoi',
+    mode: 'charge',
+    color: '#ff1f5a',
+    colorHex: 0xff1f5a,
+    manaCost: 48,
+    cooldown: 8.5,
+    maxChargeSec: 1.5,
+    chant: 'Lãnh Địa Khai Mở — ÁN TỬ DIỆT THẾ!',
+    shortDesc: 'Triệu hồi vòm lãnh địa đỏ-đen tung bão nhát chém & hắc thiểm liên hoàn.',
+    svgPath: 'M 32 10 L 54 32 L 32 54 L 10 32 Z',
+    svgStart: { x: 32, y: 10 },
+  },
+  {
+    id: 'singularity',
+    name: 'Thiên Tinh Hố Đen',
+    animeRef: 'Chibaku Tensei / Black Hole',
+    runeChar: '🌀',
+    runeName: 'Xoắn ốc',
+    mode: 'charge',
+    color: '#9b5cff',
+    colorHex: 0x9b5cff,
+    manaCost: 52,
+    cooldown: 9.5,
+    maxChargeSec: 1.6,
+    chant: 'Địa Bạo Thiên Tinh — HỐ ĐEN NUỐT CHỬNG!',
+    shortDesc: 'Hố đen trọng lực cấp thần hút bổng cả quân đoàn lên trời rồi nghiền nát.',
+    svgPath: 'M 32 32 C 32 24, 42 24, 42 32 C 42 44, 20 44, 20 30 C 20 14, 50 14, 50 32 C 50 50, 14 52, 12 32',
+    svgStart: { x: 32, y: 32 },
+  },
+  {
+    id: 'ea',
+    name: 'Thiên Địa Quai Ly — EA',
+    animeRef: 'Gilgamesh Enuma Elish',
+    runeChar: '∞',
+    runeName: 'Vô cực',
+    mode: 'charge',
+    color: '#ff3b30',
+    colorHex: 0xff3b30,
+    manaCost: 54,
+    cooldown: 10.0,
+    maxChargeSec: 1.65,
+    chant: 'Thánh Kiếm Khai Thiên — ENUMA ELISH!!',
+    shortDesc: 'Mở 36 cổng vàng xoay tròn & phóng xoáy đỏ-đen xé rách không gian.',
+    svgPath: 'M 32 32 C 24 18, 10 18, 10 32 C 10 46, 24 46, 32 32 C 40 18, 54 18, 54 32 C 54 46, 40 46, 32 32',
+    svgStart: { x: 32, y: 32 },
+  },
+  {
+    id: 'meteor',
+    name: 'Thiên Thạch Giáng Lâm',
+    animeRef: 'Madara Tengai Shinsei',
+    runeChar: 'M',
+    runeName: 'Chữ M',
+    mode: 'charge',
+    color: '#ff7733',
+    colorHex: 0xff7733,
+    manaCost: 46,
+    cooldown: 8.0,
+    maxChargeSec: 1.5,
+    chant: 'Thiên Ngại Chấn Tinh — THIÊN THẠCH GIÁNG!',
+    shortDesc: 'Kéo thiên thạch rực lửa từ tầng mây xoáy giáng xuống nghiền nát chiến tuyến.',
+    svgPath: 'M 12 50 L 18 14 L 32 36 L 46 14 L 52 50',
+    svgStart: { x: 12, y: 50 },
+  },
 ];
 
 export const SPELL_MAP = Object.fromEntries(SPELL_CATALOG.map((s) => [s.id, s]));
@@ -153,6 +221,10 @@ const SPELL_RADIUS_HINT = {
   fire: 6.5,
   lightning: 11.0,
   void: 15.0,
+  doom: 16.0,
+  singularity: 18.0,
+  ea: 7.0,
+  meteor: 14.5,
   gate: 9.0,
   explosion: 24.0,
 };
@@ -1222,6 +1294,14 @@ export function createSpellSystem({ scene, world, player, monsters, audio, onSpe
         return spawnHollowPurple(pt, tier, powerRatio);
       case 'explosion':
         return spawnMeguminExplosion(pt, tier, powerRatio);
+      case 'doom':
+        return castDoom(pt, tier, powerRatio);
+      case 'singularity':
+        return castSingularity(pt, tier, powerRatio);
+      case 'ea':
+        return castEnumaElish(pt, tier, powerRatio);
+      case 'meteor':
+        return castMeteor(pt, tier, powerRatio);
       default:
         return { hits: 0, kills: 0, scoreGained: 0 };
     }
@@ -1801,6 +1881,230 @@ export function createSpellSystem({ scene, world, player, monsters, audio, onSpe
     });
 
     return combat;
+  }
+
+  function castDoom(pt, tier, powerRatio) {
+    const group = new THREE.Group();
+    scene?.add(group);
+    const radius = 13 + tier * 2.5;
+    const domeGeo = new THREE.SphereGeometry(radius, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55);
+    const domeMat = new THREE.MeshBasicMaterial({
+      color: 0x2a0410,
+      transparent: true,
+      opacity: 0.48,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const dome = new THREE.Mesh(domeGeo, domeMat);
+    dome.position.set(pt.x, 0, pt.z);
+    const floorSeal = makeCirclePlane(radius, 0xff1f5a, 0.85);
+    floorSeal.position.set(pt.x, 0.14, pt.z);
+    group.add(dome, floorSeal);
+
+    const slashes = [];
+    const slashGeo = new THREE.BoxGeometry(radius * 1.4, 0.18, 0.45);
+    for (let i = 0; i < 14 + tier * 4; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: i % 3 === 0 ? 0x110008 : 0xff1f5a,
+        transparent: true,
+        opacity: 0.9,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const m = new THREE.Mesh(slashGeo, mat);
+      m.position.set(pt.x + (Math.random() - 0.5) * radius * 0.8, 1 + Math.random() * 7, pt.z + (Math.random() - 0.5) * radius * 0.8);
+      m.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+      group.add(m);
+      slashes.push({ mesh: m, mat, phase: Math.random() * 6 });
+    }
+
+    const combat = dealRadiusDamage(pt, radius, 95 * powerRatio, { spellId: 'doom', stun: 2.0, knockback: 3 });
+    clearProjRadius(pt, radius);
+    shakeCamera(0.75);
+    skyMood = 0.9;
+
+    let life = 0;
+    let tick = 0;
+    const totalLife = 2.6;
+    activeEffects.push({
+      skyWeight: 0.85,
+      update(dt) {
+        life += dt;
+        tick += dt;
+        if (life >= totalLife) return false;
+        const p = life / totalLife;
+        floorSeal.rotation.z += dt * 1.8;
+        domeMat.opacity = (1 - p) * 0.48;
+        floorSeal.material.opacity = (1 - p) * 0.85;
+        for (const s of slashes) {
+          s.mesh.rotation.z += dt * 12;
+          s.mat.opacity = (0.35 + 0.65 * Math.abs(Math.sin(life * 22 + s.phase))) * (1 - p);
+        }
+        if (tick >= 0.38 && life < 2.3) {
+          tick = 0;
+          const r = dealRadiusDamage(pt, radius, 34 * powerRatio, { spellId: 'doom', stun: 0.5 });
+          if (r.hits > 0) onSpellFeedback?.({ type: 'tick', spellId: 'doom', ...r });
+        }
+        return true;
+      },
+      dispose() { disposeGroup(group); },
+    });
+    return combat;
+  }
+
+  function castSingularity(pt, tier, powerRatio) {
+    const group = new THREE.Group();
+    scene?.add(group);
+    const center = new THREE.Vector3(pt.x, 8.5, pt.z);
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(2.6 + tier * 0.6, 20, 16),
+      new THREE.MeshBasicMaterial({ color: 0x05020a })
+    );
+    core.position.copy(center);
+    const halo = makeCirclePlane(7 + tier * 2, 0x9b5cff, 0.92);
+    halo.position.copy(center);
+    halo.rotation.x = Math.PI * 0.36;
+    group.add(core, halo);
+
+    const pullRadius = 17 + tier * 3;
+    let life = 0;
+    const totalLife = 3.0;
+    let exploded = false;
+    activeEffects.push({
+      skyWeight: 0.9,
+      update(dt) {
+        life += dt;
+        const p = life / totalLife;
+        if (p >= 1) return false;
+        halo.rotation.z += dt * 5.5;
+        if (p < 0.78) {
+          monsters?.pullMonstersInRadius?.(center, pullRadius, 24 + tier * 5, dt);
+          clearProjRadius(center, pullRadius);
+          core.scale.setScalar(1 + Math.sin(life * 16) * 0.08);
+        } else if (!exploded) {
+          exploded = true;
+          const res = dealRadiusDamage(pt, pullRadius, 175 * powerRatio, { spellId: 'singularity', knockback: 18, stun: 1.5 });
+          shakeCamera(0.92);
+          audio?.playHit?.('heavy');
+          if (res.hits > 0) onSpellFeedback?.({ type: 'tick', spellId: 'singularity', ...res });
+          core.scale.setScalar(2.6);
+        } else {
+          const fade = clamp((1 - p) / 0.22, 0, 1);
+          halo.material.opacity = fade * 0.92;
+          core.scale.setScalar(fade * 2.6);
+        }
+        return true;
+      },
+      dispose() { disposeGroup(group); },
+    });
+    return { hits: 0, kills: 0, scoreGained: 0 };
+  }
+
+  function castEnumaElish(pt, tier, powerRatio) {
+    const group = new THREE.Group();
+    scene?.add(group);
+    const startPos = getStaffPos().add(new THREE.Vector3(0, 1.2, -2));
+    const dir = new THREE.Vector3(pt.x - startPos.x, 0, pt.z - startPos.z).normalize();
+    const endPos = startPos.clone().addScaledVector(dir, 145);
+    endPos.y = 1.5;
+
+    const beamLen = startPos.distanceTo(endPos);
+    const beamMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.4 + tier * 0.5, 2.2 + tier * 0.6, beamLen, 14, 1, true),
+      new THREE.MeshBasicMaterial({
+        color: 0xff2b38,
+        transparent: true,
+        opacity: 0.92,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      })
+    );
+    beamMesh.position.copy(startPos).lerp(endPos, 0.5);
+    beamMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), endPos.clone().sub(startPos).normalize());
+    const coreMesh = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.45, 0.65, beamLen, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffd266, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    coreMesh.position.copy(beamMesh.position);
+    coreMesh.quaternion.copy(beamMesh.quaternion);
+    group.add(beamMesh, coreMesh);
+
+    const combat = dealSegmentDamage(startPos, endPos, 6.5 + tier * 1.5, 195 * powerRatio, { spellId: 'ea', knockback: 16 });
+    shakeCamera(0.95);
+    skyMood = 0.95;
+
+    let life = 0;
+    const totalLife = 1.45;
+    activeEffects.push({
+      skyWeight: 0.9,
+      update(dt) {
+        life += dt;
+        const p = life / totalLife;
+        if (p >= 1) return false;
+        beamMesh.rotation.y += dt * 16;
+        const s = 1 + p * 0.6;
+        beamMesh.scale.set(s, 1, s);
+        beamMesh.material.opacity = (1 - p) * 0.92;
+        coreMesh.material.opacity = (1 - p) * 0.95;
+        return true;
+      },
+      dispose() { disposeGroup(group); },
+    });
+    return combat;
+  }
+
+  function castMeteor(pt, tier, powerRatio) {
+    const group = new THREE.Group();
+    scene?.add(group);
+    const startPos = new THREE.Vector3(pt.x + 18, 46, pt.z - 22);
+    const rock = new THREE.Mesh(
+      new THREE.DodecahedronGeometry(3.2 + tier * 0.7, 1),
+      new THREE.MeshStandardMaterial({ color: 0x3b170e, emissive: 0xff5511, emissiveIntensity: 1.8, roughness: 0.7 })
+    );
+    rock.position.copy(startPos);
+    const glow = new THREE.Mesh(
+      new THREE.SphereGeometry(4.2 + tier * 0.8, 14, 12),
+      new THREE.MeshBasicMaterial({ color: 0xff7722, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    rock.add(glow);
+    const impactRing = makeCirclePlane(12 + tier * 2, 0xff7733, 0.85);
+    impactRing.position.set(pt.x, 0.14, pt.z);
+    group.add(rock, impactRing);
+
+    let life = 0;
+    const fallTime = 0.75;
+    const totalLife = 2.0;
+    let impacted = false;
+    activeEffects.push({
+      skyWeight: 0.8,
+      update(dt) {
+        life += dt;
+        if (life >= totalLife) return false;
+        if (life < fallTime) {
+          const t = life / fallTime;
+          rock.position.lerpVectors(startPos, new THREE.Vector3(pt.x, 1.8, pt.z), t * t);
+          rock.rotation.x += dt * 4;
+          rock.rotation.y += dt * 5;
+          impactRing.rotation.z += dt * 3;
+        } else if (!impacted) {
+          impacted = true;
+          rock.visible = false;
+          const res = dealRadiusDamage(pt, 13 + tier * 2.5, 185 * powerRatio, { spellId: 'meteor', burn: 4.0, knockback: 15 });
+          clearProjRadius(pt, 15);
+          shakeCamera(0.95);
+          audio?.playHit?.('heavy');
+          if (res.hits > 0) onSpellFeedback?.({ type: 'tick', spellId: 'meteor', ...res });
+        } else {
+          const fade = clamp(1 - (life - fallTime) / (totalLife - fallTime), 0, 1);
+          impactRing.scale.setScalar(1 + (1 - fade) * 0.6);
+          impactRing.material.opacity = fade * 0.85;
+        }
+        return true;
+      },
+      dispose() { disposeGroup(group); },
+    });
+    return { hits: 0, kills: 0, scoreGained: 0 };
   }
 
   // --- Global Update & Lifecycle ---
