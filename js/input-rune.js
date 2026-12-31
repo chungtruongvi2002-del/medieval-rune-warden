@@ -16,6 +16,8 @@ const SPELL_COLORS = {
   singularity: '#9b5cff',
   ea: '#ff3b30',
   meteor: '#ff7733',
+  summon_dragon: '#ffaa22',
+  summon_skeletons: '#38f8ff',
 };
 
 const RESAMPLE_N = 64;
@@ -366,6 +368,8 @@ function createCanonicalTemplates() {
       return pts;
     })(),
     meteor: buildPolyline([[0.16, 0.82], [0.24, 0.18], [0.5, 0.56], [0.76, 0.18], [0.84, 0.82]]),
+    summon_dragon: buildPolyline([[0.76, 0.16], [0.26, 0.24], [0.26, 0.46], [0.74, 0.54], [0.74, 0.78], [0.24, 0.84]]),
+    summon_skeletons: buildPolyline([[0.14, 0.18], [0.32, 0.82], [0.5, 0.36], [0.68, 0.82], [0.86, 0.18]]),
   };
 
   const variantsRaw = {
@@ -447,6 +451,14 @@ function createCanonicalTemplates() {
     meteor: [
       buildPolyline([[0.16, 0.82], [0.24, 0.18], [0.5, 0.56], [0.76, 0.18], [0.84, 0.82]]),
       buildPolyline([[0.84, 0.82], [0.76, 0.18], [0.5, 0.56], [0.24, 0.18], [0.16, 0.82]]),
+    ],
+    summon_dragon: [
+      buildPolyline([[0.76, 0.16], [0.26, 0.24], [0.26, 0.46], [0.74, 0.54], [0.74, 0.78], [0.24, 0.84]]),
+      buildPolyline([[0.24, 0.84], [0.74, 0.78], [0.74, 0.54], [0.26, 0.46], [0.26, 0.24], [0.76, 0.16]]),
+    ],
+    summon_skeletons: [
+      buildPolyline([[0.14, 0.18], [0.32, 0.82], [0.5, 0.36], [0.68, 0.82], [0.86, 0.18]]),
+      buildPolyline([[0.86, 0.18], [0.68, 0.82], [0.5, 0.36], [0.32, 0.82], [0.14, 0.18]]),
     ],
   };
 
@@ -573,6 +585,20 @@ function evaluateGeometricFit(spellId, g) {
       if (endDist < 0.25 * diag) return { allowed: false, bonus: 0 };
       const endsLow = start.y > box.minY + 0.45 * h && end.y > box.minY + 0.45 * h;
       if (!endsLow) return { allowed: false, bonus: 0 };
+      if (sharpCorners.length < 2) return { allowed: false, bonus: 0 };
+      return { allowed: true, bonus: 0.14 };
+    }
+    case 'summon_dragon': {
+      // Letter S (open, tall, curved)
+      if (endDist < 0.28 * diag) return { allowed: false, bonus: 0 };
+      if (lenOverDiag < 1.35) return { allowed: false, bonus: 0 };
+      return { allowed: true, bonus: 0.12 };
+    }
+    case 'summon_skeletons': {
+      // Letter W (open, ends high)
+      if (endDist < 0.25 * diag) return { allowed: false, bonus: 0 };
+      const endsHigh = start.y < box.minY + 0.55 * h && end.y < box.minY + 0.55 * h;
+      if (!endsHigh) return { allowed: false, bonus: 0 };
       if (sharpCorners.length < 2) return { allowed: false, bonus: 0 };
       return { allowed: true, bonus: 0.14 };
     }
