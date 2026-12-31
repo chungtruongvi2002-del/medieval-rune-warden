@@ -518,16 +518,18 @@ body {
   left: 50%;
   transform: translateX(-50%);
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: stretch;
-  gap: 7px;
-  max-width: calc(100vw - 24px);
+  gap: 6px;
+  max-width: min(1080px, calc(100vw - 24px));
   pointer-events: auto;
 }
 
 .spell-card {
   position: relative;
-  width: 96px;
-  padding: 6px 6px 7px;
+  width: 82px;
+  padding: 5px 5px 6px;
   background: linear-gradient(175deg, rgba(26, 21, 32, 0.92), rgba(11, 9, 15, 0.94));
   border: 1px solid rgba(212, 175, 55, 0.4);
   border-radius: 6px;
